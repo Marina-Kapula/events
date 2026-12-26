@@ -5,12 +5,17 @@ from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.models import Group
 from django.urls import URLPattern, URLResolver, include, path
 
-from accounts.forms import EmailAuthenticationForm
+from accounts.forms import (
+    AdminLoginForm,
+    EmailAuthenticationForm,
+    LimitedPasswordResetForm,
+)
 from config import views
 
 # Before `urlpatterns`: `admin.site.urls` builds its URL list when it is read.
 admin.site.site_header = "AMFI Meetups"
 admin.site.unregister(Group)
+admin.site.login_form = AdminLoginForm
 
 urlpatterns: list[URLPattern | URLResolver] = [
     path(
@@ -37,7 +42,8 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path(
         "accounts/password_reset/",
         auth_views.PasswordResetView.as_view(
-            extra_email_context={"site_url": settings.SITE_URL}
+            form_class=LimitedPasswordResetForm,
+            extra_email_context={"site_url": settings.SITE_URL},
         ),
         name="password_reset",
     ),

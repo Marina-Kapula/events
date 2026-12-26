@@ -4,6 +4,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from django.core.cache import cache
 from django.forms import FileField, SplitDateTimeWidget
 from django.http import HttpResponseBase
 from django.test import Client, override_settings
@@ -46,6 +47,11 @@ def _fast_password_hashing() -> Iterator[None]:
         PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"]
     ):
         yield
+
+
+@pytest.fixture(autouse=True)
+def forget_attempts() -> None:
+    cache.clear()  # config/ratelimit.py counts there
 
 
 @pytest.fixture

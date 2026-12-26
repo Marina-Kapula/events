@@ -30,6 +30,7 @@ def user_verify(*, uidb64: str, token: str) -> User:
             pk=urlsafe_base64_decode(uidb64).decode(),
             is_active=False,
             deleted_at=None,
+            last_login=None,  # verifying logs in, so a blocked student has one
         )
     except ValueError, User.DoesNotExist:
         user = None
@@ -42,7 +43,9 @@ def user_verify(*, uidb64: str, token: str) -> User:
 
 
 def verification_resend(*, email: str) -> None:
-    user = User.objects.filter(email=email, is_active=False, deleted_at=None).first()
+    user = User.objects.filter(
+        email=email, is_active=False, deleted_at=None, last_login=None
+    ).first()
     if user is not None:
         transaction.on_commit(lambda: _send_verification_email(user))
 

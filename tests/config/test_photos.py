@@ -74,3 +74,24 @@ def test_a_file_that_is_not_an_image_is_refused() -> None:
         "Upload a valid image. The file you uploaded was either not an image or a "
         "corrupted image."
     ]
+
+
+def test_a_photo_that_unfolds_into_gigabytes_is_refused() -> None:
+    output = BytesIO()
+    Image.new("1", (25_001, 1000)).save(output, format="PNG")
+    assert len(output.getvalue()) < 100_000
+
+    form = upload(output.getvalue())
+
+    assert form.errors["photo"] == [
+        "The photo has too many pixels (25 million at most)."
+    ]
+
+
+def test_a_rare_image_format_is_refused() -> None:
+    output = BytesIO()
+    Image.new("RGB", (40, 30)).save(output, format="TIFF")
+
+    form = upload(output.getvalue())
+
+    assert form.errors["photo"] == ["Use a JPEG, PNG, WebP or GIF photo."]
