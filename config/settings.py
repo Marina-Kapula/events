@@ -5,6 +5,7 @@ from pathlib import Path
 import dj_database_url
 import django_stubs_ext
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.csp import CSP
 
 from config.env import env_bool, env_list, env_str, load_dotenv
 
@@ -48,6 +49,19 @@ SILENCED_SYSTEM_CHECKS: list[str] = [
     "security.W021",
 ]
 
+# Browsers load and run only what comes from this site. Photos also come as data: (kept
+# after a form error) and blob: (the photo editor); base.html sets its background with a
+# style attribute.
+SECURE_CSP: dict[str, list[str]] = {
+    "default-src": [CSP.SELF],
+    "img-src": [CSP.SELF, "data:", "blob:"],
+    "style-src-attr": [CSP.UNSAFE_INLINE],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.NONE],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+}
+
 INSTALLED_APPS: list[str] = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -67,6 +81,7 @@ AUTH_USER_MODEL: str = "accounts.User"
 
 MIDDLEWARE: list[str] = [
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     # Serves STATIC_ROOT when DEBUG is off: no web server in front handles /static/.
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",

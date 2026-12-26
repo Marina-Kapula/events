@@ -100,3 +100,10 @@ def test_admin_opens_every_changelist(admin_client: Client, model: type[Model]) 
     url = reverse(f"admin:{opts.app_label}_{opts.model_name}_changelist")
 
     assert admin_client.get(url).status_code == 200
+
+
+def test_pages_load_only_from_this_site(client: Client) -> None:
+    policy = client.get("/accounts/login/")["Content-Security-Policy"]
+
+    assert "default-src 'self'" in policy
+    assert "script-src" not in policy

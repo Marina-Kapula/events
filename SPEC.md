@@ -160,7 +160,8 @@ reason), `created_at`, `updated_at`.
    activated: the link answers like an expired one.
 6. "Resend the verification email" (public, linked from the login page) asks for the email and
    always answers the same, so it doesn't reveal who is registered. It sends a link only to an
-   inactive, not soft-deleted user.
+   inactive, not soft-deleted user who never logged in: a student whom the staff switched off
+   can't switch the account on again.
 7. An email that is already registered is a form error that links to login, password reset and
    "Resend the verification email", and says "or ask the AMFI staff".
 8. The login form lowercases the email before authenticating (a small `AuthenticationForm`
@@ -245,7 +246,8 @@ student" (no photo, no link). Their profile page is a 404.
 
 ### 6.8 Photos (§2 #13)
 
-- A form helper checks the size (10 MB at most) and that Pillow can open the file, then shrinks
+- A form helper checks the size (10 MB and 25 million pixels at most: a small file can unfold
+  into gigabytes) and that it is a JPEG, PNG, WebP or GIF Pillow can open, then shrinks
   it to at most 1024 px on the long side and saves it as JPEG (quality 85), which drops the EXIF
   data.
 - `MEDIA_ROOT = var/media`, `MEDIA_URL = "media/"`. `config/views.py` serves `/media/<path>`
@@ -363,6 +365,7 @@ comes from the UI library of §2 #19.
   storage (`docs/testing/static-files.md`).
 - HTTPS: `SECURE_SSL_REDIRECT` off (the proxy redirects; a healthcheck may be plain HTTP),
   `security.W008` and `security.W021` silenced.
+- `SECURE_CSP`: browsers load scripts, styles and photos only from this site.
 - `USE_I18N = False`: the app is English only.
 
 ## 10. Typing conventions
