@@ -166,6 +166,9 @@ reason), `created_at`, `updated_at`.
    "Resend the verification email", and says "or ask the AMFI staff".
 8. The login form lowercases the email before authenticating (a small `AuthenticationForm`
    subclass passed to `LoginView`).
+9. Five wrong passwords for one email from one address block it there for 15 minutes, in the
+   admin's login too. Password reset and resend send at most 3 emails an hour to one address.
+   Counted in memory (`config/ratelimit.py`).
 
 ### 6.2 Event states
 

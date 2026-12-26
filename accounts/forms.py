@@ -1,13 +1,19 @@
 from typing import Any, override
 
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm, BaseUserCreationForm
+from django.contrib.admin.forms import AdminAuthenticationForm
+from django.contrib.auth.forms import (
+    AuthenticationForm,
+    BaseUserCreationForm,
+    PasswordResetForm,
+)
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils.html import format_html
 
 from accounts.models import User
 from config.photos import PhotoField
+from config.ratelimit import count_attempt, forget, is_blocked, visitor_ip
 
 # Any image. The editor (templates/photo_editor.html) finds it by data-photo-input.
 # No capture attribute: it would open only the camera, never the gallery.
@@ -20,7 +26,46 @@ class EmailAuthenticationForm(AuthenticationForm):
         username = self.cleaned_data.get("username")
         if isinstance(username, str):
             self.cleaned_data["username"] = username.strip().lower()
-        return super().clean()
+        assert self.request is not None  # the login views always pass it
+        who = f"{self.cleaned_data.get('username')}|{visitor_ip(self.request)}"
+        if is_blocked("login", who, limit=5):
+            raise ValidationError(
+                "Too many wrong passwords. Wait 15 minutes, or reset your password.",
+                code="blocked",
+            )
+        try:
+            cleaned_data = super().clean()
+        except ValidationError:
+            count_attempt("login", who, seconds=15 * 60)
+            raise
+        forget("login", who)
+        return cleaned_data
+
+
+class AdminLoginForm(EmailAuthenticationForm, AdminAuthenticationForm):
+    """The admin's own login page, with the same limit."""
+
+
+class EmailLimitMixin(forms.Form):
+    """At most 3 emails an hour to one address, whether it is registered or not."""
+
+    @override
+    def clean(self) -> dict[str, object] | None:
+        cleaned_data = super().clean()
+        email = self.cleaned_data.get("email")
+        if isinstance(email, str):
+            if is_blocked("email", email.lower(), limit=3):
+                self.add_error(
+                    "email",
+                    "Too many requests. Wait an hour and try again, or ask the AMFI "
+                    "staff.",
+                )
+            count_attempt("email", email.lower(), seconds=60 * 60)
+        return cleaned_data
+
+
+class LimitedPasswordResetForm(EmailLimitMixin, PasswordResetForm):
+    pass
 
 
 class ProfileForm(forms.ModelForm[User]):
@@ -72,7 +117,7 @@ class RegistrationForm(BaseUserCreationForm[User]):
         return email
 
 
-class ResendVerificationForm(forms.Form):
+class ResendVerificationForm(EmailLimitMixin):
     email = forms.EmailField()
 
     def clean_email(self) -> str:
