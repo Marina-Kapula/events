@@ -128,6 +128,24 @@ def test_user_verify_refuses_a_broken_uid(uidb64: str) -> None:
         user_verify(uidb64=uidb64, token="abc-123")
 
 
+def test_a_blocked_student_cannot_switch_the_account_on_again(
+    make_student: Callable[..., User],
+    mailoutbox: list[mail.EmailMessage],
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+) -> None:
+    student = make_student(is_active=False, last_login=timezone.now())
+
+    with django_capture_on_commit_callbacks(execute=True):
+        verification_resend(email=student.email)
+    uidb64, token = verify_args(student)
+    with pytest.raises(ValidationError):
+        user_verify(uidb64=uidb64, token=token)
+
+    assert mailoutbox == []
+    student.refresh_from_db()
+    assert not student.is_active
+
+
 def test_verification_resend_only_to_inactive_not_deleted_students(
     make_student: Callable[..., User],
     mailoutbox: list[mail.EmailMessage],
